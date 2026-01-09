@@ -27,6 +27,15 @@ def main(def_args=sys.argv[1:]):
     days_after = args.days_after
     if days_after < 0:
         sys.exit('days_after must not be negative')
+    
+    # Handle base directory
+    base_dir = args.base_directory
+    if base_dir is not None:
+        # Create base directory if it doesn't exist
+        os.makedirs(base_dir, exist_ok=True)
+        # Join base directory with repository directory name
+        directory = os.path.join(base_dir, directory)
+    
     os.mkdir(directory)
     os.chdir(directory)
     run(['git', 'init', '-b', 'main'])
@@ -49,6 +58,13 @@ def main(def_args=sys.argv[1:]):
     if repository is not None:
         run(['git', 'remote', 'add', 'origin', repository])
         run(['git', 'branch', '-M', 'main'])
+        # Fetch remote to check if it has commits
+        run(['git', 'fetch', 'origin'])
+        # Try to pull with allow-unrelated-histories in case remote has commits
+        # This will merge remote history if it exists
+        # If pull fails (e.g., remote is empty), continue to push
+        pull_exit_code = run(['git', 'pull', 'origin', 'main', '--allow-unrelated-histories', '--no-edit'])
+        # If pull succeeded or failed (empty remote), proceed with push
         run(['git', 'push', '-u', 'origin', 'main'])
 
     print('\nRepository generation ' +
@@ -64,7 +80,8 @@ def contribute(date):
 
 
 def run(commands):
-    Popen(commands).wait()
+    process = Popen(commands)
+    return process.wait()
 
 
 def message(date):
@@ -121,6 +138,12 @@ def arguments(argsval):
                         adding commits. For example: if it is set to 30 the
                         last commit will be on a future date which is the
                         current date plus 30 days.""")
+    parser.add_argument('-bd', '--base_directory', type=str, required=False,
+                        default=None, help="""Specifies the base directory where
+                        the repository directory will be created. If not specified,
+                        the repository will be created in the current working
+                        directory. The base directory will be created if it
+                        doesn't exist.""")
     return parser.parse_args(argsval)
 
 
